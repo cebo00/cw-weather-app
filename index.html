@@ -1,0 +1,1646 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#020617">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CW">
+  <meta name="description" content="CW Weather - Cebo AIr Professional Weather Application">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="cwlogo.png" type="image/png">
+  <link rel="apple-touch-icon" href="cwlogo.png">
+  <title>CW Weather</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;0,9..40,900;1,9..40,400&display=swap" rel="stylesheet">
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+/* ── Base ── */
+:root {
+  --bg:       #020617;
+  --surface:  rgba(13,20,42,0.75);
+  --surface2: rgba(22,32,58,0.65);
+  --border:   rgba(255,255,255,0.07);
+  --borderHi: rgba(255,255,255,0.13);
+  --accent:   #38bdf8;
+  --accent2:  #818cf8;
+  --text:     #eef4ff;
+  --muted:    #64748b;
+  --dim:      #94a3b8;
+  --success:  #34d399;
+  --warn:     #fb923c;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{
+  font-family:'DM Sans',system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  height:100%;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ── Scrollbars ── */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:99px}
+
+/* ── Glass ── */
+.glass{
+  background:var(--surface);
+  backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);
+  border:1px solid var(--border);
+}
+.glass2{
+  background:var(--surface2);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--border);
+}
+
+/* ── Background ── */
+#bg-base{
+  position:fixed;inset:0;z-index:-2;
+  background:var(--bg);
+  transition:background 2s ease;
+}
+.orb{
+  position:fixed;border-radius:50%;
+  filter:blur(130px);z-index:-1;
+  opacity:.38;pointer-events:none;
+  transition:all 2.5s ease;
+}
+#orb1{width:600px;height:600px;top:-150px;left:-150px;background:#0c4a6e}
+#orb2{width:700px;height:700px;bottom:-250px;right:-150px;background:#1e1b4b}
+
+/* ── Weather Particles ── */
+.weather-layer{
+  position:fixed;inset:0;pointer-events:none;
+  z-index:0;display:none;overflow:hidden;
+}
+.drop{
+  position:absolute;
+  background:linear-gradient(to bottom,transparent,rgba(180,220,255,.55));
+  width:1.5px;
+  animation:rain-fall linear infinite;
+}
+@keyframes rain-fall{
+  0%{transform:translateY(-80px) translateX(0);opacity:0}
+  10%{opacity:.9}
+  100%{transform:translateY(110vh) translateX(20px);opacity:0}
+}
+.flake{
+  position:absolute;background:rgba(255,255,255,.8);
+  border-radius:50%;
+  animation:snow-fall linear infinite;
+}
+@keyframes snow-fall{
+  0%{transform:translateY(-20px) translateX(0) rotate(0deg);opacity:.8}
+  100%{transform:translateY(110vh) translateX(60px) rotate(360deg);opacity:0}
+}
+
+/* ── Skeleton ── */
+.skel{
+  border-radius:8px;
+  background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.04) 75%);
+  background-size:200% 100%;
+  animation:shimmer 1.6s infinite;
+}
+@keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+
+/* ── Toast ── */
+#toast{
+  position:fixed;bottom:84px;left:50%;
+  transform:translateX(-50%) translateY(16px);
+  padding:11px 22px;border-radius:100px;
+  font-size:13px;font-weight:600;color:#fff;
+  opacity:0;pointer-events:none;
+  transition:all .35s cubic-bezier(.34,1.56,.64,1);
+  z-index:9999;white-space:nowrap;
+  box-shadow:0 8px 32px rgba(0,0,0,.4);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.ok{background:#059669}
+#toast.err{background:#dc2626}
+#toast.info{background:#2563eb}
+
+/* ── PWA Install Banner ── */
+#install-banner{
+  position:fixed;bottom:72px;left:50%;
+  transform:translateX(-50%);
+  background:rgba(13,20,42,.97);
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border:1px solid var(--borderHi);
+  border-radius:20px;
+  padding:16px 18px;
+  display:none;
+  align-items:center;gap:14px;
+  z-index:600;
+  max-width:340px;
+  width:calc(100% - 32px);
+  box-shadow:0 20px 60px rgba(0,0,0,.5);
+}
+#install-banner.visible{display:flex}
+.install-logo{
+  width:44px;height:44px;border-radius:12px;flex-shrink:0;
+  background:linear-gradient(135deg,#38bdf8,#818cf8);
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:900;color:#fff;
+}
+.install-text h4{font-size:14px;font-weight:700;color:var(--text)}
+.install-text p{font-size:12px;color:var(--dim);margin-top:2px}
+.install-actions{display:flex;gap:8px;margin-left:auto;flex-shrink:0}
+.install-btn{
+  padding:8px 14px;border-radius:10px;font-size:12px;
+  font-weight:700;cursor:pointer;border:none;font-family:inherit;
+}
+.install-btn.primary{background:var(--accent);color:#020617}
+.install-btn.secondary{background:rgba(255,255,255,.07);color:var(--dim)}
+
+/* ═══════════════════════ MOBILE LAYOUT ═══════════════════════ */
+#mob{
+  display:none;flex-direction:column;
+  height:100dvh;position:relative;z-index:1;
+}
+/* Header */
+.m-hdr{
+  padding:calc(env(safe-area-inset-top,0px) + 14px) 20px 10px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.m-logo{
+  width:38px;height:38px;border-radius:11px;
+  background:linear-gradient(135deg,#38bdf8,#818cf8);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:900;letter-spacing:-.5px;color:#fff;
+  box-shadow:0 4px 16px rgba(56,189,248,.35);
+  flex-shrink:0;
+}
+.m-hdr-actions{display:flex;gap:10px}
+.m-icon-btn{
+  width:38px;height:38px;border-radius:11px;
+  background:rgba(255,255,255,.06);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:16px;color:var(--dim);
+  -webkit-tap-highlight-color:transparent;
+  transition:all .2s;
+}
+.m-icon-btn:active{background:rgba(255,255,255,.12);transform:scale(.93)}
+
+/* Scrollable Content */
+.m-scroll{
+  flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+  padding-bottom:calc(env(safe-area-inset-bottom,0px) + 68px);
+}
+.m-scroll::-webkit-scrollbar{display:none}
+
+/* Hero Card */
+.m-hero{
+  padding:10px 24px 24px;
+  display:flex;flex-direction:column;
+  align-items:center;text-align:center;
+  min-height:58vh;justify-content:center;
+}
+.m-city-name{font-size:20px;font-weight:700;letter-spacing:-.3px}
+.m-country-label{
+  font-size:11px;font-weight:700;color:var(--accent);
+  text-transform:uppercase;letter-spacing:2px;margin-top:3px;
+}
+.m-w-icon{
+  font-size:96px;margin:18px 0 8px;
+  filter:drop-shadow(0 8px 20px rgba(0,0,0,.45));
+  animation:float-icon 4s ease-in-out infinite;
+}
+@keyframes float-icon{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.m-temp-row{
+  display:flex;align-items:flex-start;gap:0;
+  line-height:1;
+}
+.m-temp-num{
+  font-size:86px;font-weight:900;letter-spacing:-6px;
+  background:linear-gradient(175deg,#fff 30%,rgba(255,255,255,.55));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.m-temp-deg{
+  font-size:28px;font-weight:300;margin-top:12px;margin-left:4px;
+  -webkit-text-fill-color:var(--accent);
+}
+.m-w-desc{font-size:17px;color:var(--dim);font-weight:500;margin-top:6px;text-transform:capitalize}
+.m-mm{
+  display:flex;gap:16px;margin-top:10px;
+  font-size:15px;font-weight:700;
+}
+.m-mm-hi{color:#fb923c}.m-mm-lo{color:#60a5fa}
+
+/* Sections */
+.m-sec{padding:0 16px;margin-bottom:22px}
+.m-sec-title{
+  font-size:12px;font-weight:700;text-transform:uppercase;
+  letter-spacing:1.5px;color:var(--muted);margin-bottom:10px;
+  padding:0 4px;
+}
+
+/* Hourly scroll */
+.m-hourly{
+  display:flex;gap:8px;overflow-x:auto;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  padding:4px 4px 4px;
+}
+.m-hourly::-webkit-scrollbar{display:none}
+.m-h-card{
+  min-width:68px;padding:14px 10px;border-radius:20px;
+  text-align:center;flex-shrink:0;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .15s;
+}
+.m-h-card:active{transform:scale(.94)}
+.m-h-card.now{
+  background:linear-gradient(135deg,rgba(56,189,248,.25),rgba(129,140,248,.15)) !important;
+  border-color:rgba(56,189,248,.4) !important;
+}
+.m-h-time{font-size:11px;color:var(--muted);font-weight:600}
+.m-h-icon{font-size:24px;margin:8px 0}
+.m-h-temp{font-size:14px;font-weight:800;color:var(--text)}
+.m-h-rain{font-size:10px;color:#60a5fa;font-weight:600;margin-top:3px}
+
+/* Details grid */
+.m-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m-d-card{padding:18px 16px;border-radius:20px}
+.m-d-lbl{
+  font-size:11px;font-weight:700;color:var(--muted);
+  text-transform:uppercase;letter-spacing:.5px;
+  display:flex;align-items:center;gap:6px;
+}
+.m-d-val{
+  font-size:30px;font-weight:900;color:var(--text);
+  margin-top:8px;letter-spacing:-1px;
+  font-variant-numeric:tabular-nums;line-height:1;
+}
+.m-d-unit{font-size:14px;font-weight:500;color:var(--muted)}
+.m-d-sub{font-size:11px;color:var(--muted);margin-top:5px}
+
+/* Progress bars */
+.prog-bg{height:4px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:10px;overflow:hidden}
+.prog-fill{height:100%;border-radius:99px;transition:width 1s ease}
+
+/* UV bar */
+.uv-bar{
+  height:8px;border-radius:99px;margin-top:12px;
+  background:linear-gradient(90deg,#22c55e 0%,#eab308 35%,#f97316 65%,#ef4444 82%,#9333ea 100%);
+  position:relative;
+}
+.uv-dot{
+  position:absolute;width:14px;height:14px;background:#fff;border-radius:50%;
+  top:50%;transform:translate(-50%,-50%);
+  box-shadow:0 0 8px rgba(255,255,255,.6);
+  transition:left .8s ease;
+}
+
+/* Weekly forecast */
+.m-w-item{
+  display:flex;align-items:center;padding:13px 16px;
+  border-radius:16px;margin-bottom:7px;
+  transition:background .2s;
+}
+.m-w-item:active{background:rgba(255,255,255,.05)}
+.m-w-day{flex:1;font-weight:600;font-size:15px;color:var(--text)}
+.m-w-icon{font-size:26px;margin:0 14px}
+.m-w-desc-txt{flex:1;font-size:12px;color:var(--muted);text-transform:capitalize;text-align:center}
+.m-w-temps{display:flex;gap:10px;font-size:14px;font-weight:800}
+.m-w-hi{color:var(--text)}.m-w-lo{color:var(--muted)}
+
+/* Sunrise/Sunset */
+.m-sun-card{padding:20px 18px;border-radius:20px;display:flex;align-items:center;justify-content:space-around}
+.m-sun-item{text-align:center}
+.m-sun-icon{font-size:30px;margin-bottom:6px}
+.m-sun-lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.m-sun-time{font-size:21px;font-weight:900;color:var(--text);margin-top:4px}
+.sun-divider{width:1px;height:60px;background:var(--border)}
+
+/* Bottom Nav */
+.m-nav{
+  position:fixed;bottom:0;left:0;right:0;
+  height:calc(60px + env(safe-area-inset-bottom,0px));
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  background:rgba(5,9,24,.88);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);
+  display:flex;align-items:center;z-index:100;
+}
+.m-nav-btn{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:3px;padding:6px 4px;
+  cursor:pointer;border:none;background:none;color:var(--muted);
+  -webkit-tap-highlight-color:transparent;transition:color .2s;
+  font-family:inherit;
+}
+.m-nav-btn.active{color:var(--accent)}
+.m-nav-btn i{font-size:18px;transition:transform .2s}
+.m-nav-btn.active i{transform:scale(1.1)}
+.m-nav-btn span{font-size:10px;font-weight:600}
+
+/* Search overlay */
+#m-search{
+  position:fixed;inset:0;z-index:300;
+  background:rgba(2,6,23,.96);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  flex-direction:column;
+  padding:calc(env(safe-area-inset-top,0px) + 16px) 20px 20px;
+  display:none;
+}
+#m-search.open{display:flex}
+.m-s-bar{
+  display:flex;align-items:center;gap:12px;
+  margin-bottom:24px;margin-top:8px;
+}
+.m-s-input{
+  flex:1;background:rgba(255,255,255,.07);
+  border:1px solid var(--borderHi);border-radius:14px;
+  padding:14px 18px;color:var(--text);
+  font-size:16px;font-family:inherit;outline:none;
+  transition:border-color .2s;
+}
+.m-s-input:focus{border-color:var(--accent);background:rgba(56,189,248,.05)}
+.m-s-input::placeholder{color:var(--muted)}
+.m-s-cancel{
+  color:var(--accent);font-size:15px;font-weight:700;
+  cursor:pointer;background:none;border:none;font-family:inherit;
+}
+.m-s-city{
+  display:flex;align-items:center;gap:14px;
+  padding:15px 16px;border-radius:14px;
+  cursor:pointer;transition:background .2s;
+  -webkit-tap-highlight-color:transparent;
+}
+.m-s-city:active{background:rgba(255,255,255,.07)}
+.m-s-city i{font-size:14px;color:var(--muted)}
+.m-s-city span{font-size:15px;font-weight:600;color:var(--text)}
+
+/* ═══════════════════════ DESKTOP LAYOUT ═══════════════════════ */
+#desk{display:none;height:100vh;overflow:hidden}
+
+.d-layout{
+  display:grid;
+  grid-template-columns:320px 1fr 280px;
+  height:100vh;
+}
+
+/* Sidebar */
+.d-side{
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+  position:relative;z-index:10;
+}
+.d-side-top{
+  padding:22px 22px 18px;
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.d-logo-row{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.d-logo{
+  width:42px;height:42px;border-radius:13px;
+  background:linear-gradient(135deg,#38bdf8,#818cf8);
+  display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:900;color:#fff;flex-shrink:0;
+  box-shadow:0 6px 20px rgba(56,189,248,.3);letter-spacing:-.5px;
+}
+.d-logo-txt h1{font-size:16px;font-weight:800;letter-spacing:-.3px}
+.d-logo-txt p{font-size:10px;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:1.5px;margin-top:1px}
+
+/* Search */
+.d-search-wrap{position:relative}
+.d-s-input{
+  width:100%;background:rgba(255,255,255,.05);
+  border:1px solid var(--border);border-radius:13px;
+  padding:12px 40px 12px 16px;color:var(--text);
+  font-size:13px;font-family:inherit;outline:none;
+  transition:border-color .2s,background .2s;
+}
+.d-s-input:focus{border-color:var(--accent);background:rgba(56,189,248,.04)}
+.d-s-input::placeholder{color:var(--muted)}
+.d-s-btn{
+  position:absolute;right:8px;top:50%;transform:translateY(-50%);
+  width:28px;height:28px;border-radius:9px;
+  background:var(--accent);border:none;cursor:pointer;
+  color:#020617;font-size:11px;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .2s;
+}
+.d-s-btn:hover{background:#0ea5e9}
+
+/* Sidebar scroll */
+.d-side-scroll{flex:1;overflow-y:auto;padding:20px 18px}
+
+/* Main weather block */
+.d-main-wx{text-align:center;padding-bottom:20px;border-bottom:1px solid var(--border)}
+.d-city{font-size:24px;font-weight:800;letter-spacing:-.4px;margin-bottom:2px}
+.d-country{font-size:11px;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:2px}
+.d-wx-icon-wrap{
+  position:relative;width:120px;height:120px;
+  margin:16px auto;display:flex;align-items:center;justify-content:center;
+}
+.d-wx-icon-wrap::before{
+  content:'';position:absolute;inset:-8px;border-radius:50%;
+  background:radial-gradient(circle,rgba(56,189,248,.12) 0%,transparent 70%);
+  animation:pulse-orb 3s ease-in-out infinite;
+}
+@keyframes pulse-orb{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.08);opacity:1}}
+.d-wx-icon{font-size:76px;position:relative;z-index:1}
+.d-temp{
+  font-size:68px;font-weight:900;letter-spacing:-4px;line-height:1;
+  background:linear-gradient(175deg,#fff 30%,rgba(255,255,255,.55));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.d-temp sup{font-size:24px;font-weight:300;vertical-align:super;letter-spacing:0;-webkit-text-fill-color:var(--accent)}
+.d-desc{font-size:14px;color:var(--dim);font-weight:500;text-transform:capitalize;margin-top:6px}
+.d-mm{display:flex;justify-content:center;gap:16px;margin-top:10px;font-size:13px;font-weight:700}
+.d-mm-hi{color:#fb923c}.d-mm-lo{color:#60a5fa}
+.d-fl{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* Stat pills */
+.d-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.d-stat{
+  flex:1;min-width:60px;padding:12px 8px;border-radius:13px;
+  text-align:center;
+}
+.d-stat i{font-size:14px;color:var(--accent)}
+.d-stat-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:700;margin-top:5px}
+.d-stat-val{font-size:13px;font-weight:800;color:var(--text);margin-top:2px}
+
+/* Quick cities */
+.d-qlbl{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:1.2px;margin:18px 0 8px}
+.d-q-city{
+  width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--border);
+  background:transparent;color:var(--dim);font-family:inherit;
+  font-size:13px;font-weight:600;cursor:pointer;text-align:left;
+  margin-bottom:5px;transition:all .2s;
+  display:flex;align-items:center;gap:10px;
+}
+.d-q-city:hover{background:rgba(255,255,255,.05);border-color:var(--accent);color:var(--accent)}
+.d-q-city i{font-size:11px;color:var(--muted)}
+
+/* GPS button in sidebar */
+.d-gps-btn{
+  width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--border);
+  background:transparent;color:var(--dim);font-family:inherit;
+  font-size:13px;font-weight:600;cursor:pointer;text-align:left;
+  margin-bottom:5px;transition:all .2s;
+  display:flex;align-items:center;gap:10px;
+}
+.d-gps-btn:hover{background:rgba(56,189,248,.08);border-color:var(--accent);color:var(--accent)}
+
+/* ── Desktop Main Content ── */
+.d-main{overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:18px}
+
+.d-topbar{
+  display:flex;justify-content:space-between;align-items:flex-start;
+}
+.d-topbar-l h2{font-size:20px;font-weight:800;letter-spacing:-.4px}
+.d-topbar-l p{font-size:12px;color:var(--muted);font-weight:500;margin-top:3px}
+
+.d-panel{padding:20px;border-radius:22px}
+.d-panel-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.d-panel-ttl{font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;color:var(--text)}
+.d-panel-ttl i{color:var(--accent)}
+.d-badge{
+  font-size:11px;padding:3px 10px;border-radius:99px;
+  background:rgba(56,189,248,.1);color:var(--accent);
+  font-weight:600;border:1px solid rgba(56,189,248,.2);
+}
+
+/* Chart */
+.d-chart-wrap{position:relative;height:200px}
+
+/* Desktop hourly */
+.d-hourly{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+.d-hourly::-webkit-scrollbar{display:none}
+.d-h-card{
+  min-width:76px;padding:14px 8px;border-radius:16px;
+  text-align:center;flex-shrink:0;cursor:pointer;
+  transition:all .2s;
+}
+.d-h-card:hover{transform:translateY(-4px);border-color:rgba(56,189,248,.3) !important}
+.d-h-card.now{
+  background:linear-gradient(135deg,rgba(56,189,248,.2),rgba(129,140,248,.15)) !important;
+  border-color:rgba(56,189,248,.4) !important;
+}
+.d-h-time{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase}
+.d-h-icon{font-size:26px;margin:9px 0}
+.d-h-temp{font-size:15px;font-weight:800;color:var(--text)}
+.d-h-rain{font-size:11px;color:#60a5fa;font-weight:600;margin-top:3px}
+
+/* 5-day grid */
+.d-week-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.d-wk-card{
+  padding:16px 10px;border-radius:16px;text-align:center;
+  cursor:pointer;transition:all .2s;
+}
+.d-wk-card:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.15) !important}
+.d-wk-day{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.d-wk-icon{font-size:32px;margin:10px 0}
+.d-wk-desc{font-size:11px;color:var(--muted);text-transform:capitalize;min-height:28px;line-height:1.4;margin-bottom:8px}
+.d-wk-hi{font-size:17px;font-weight:800;color:var(--text)}
+.d-wk-lo{font-size:13px;font-weight:600;color:var(--muted);margin-top:2px}
+
+/* ── Desktop Right Panel ── */
+.d-right{border-left:1px solid var(--border);overflow-y:auto;padding:20px 16px;display:flex;flex-direction:column;gap:14px}
+.d-r-lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:var(--muted);margin-bottom:10px}
+
+.d-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.d-d-card{padding:14px 12px;border-radius:16px}
+.d-d-icon{font-size:15px;margin-bottom:7px;color:var(--accent)}
+.d-d-lbl{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.d-d-val{font-size:19px;font-weight:900;color:var(--text);margin-top:4px;letter-spacing:-.5px}
+.d-d-unit{font-size:11px;font-weight:500;color:var(--muted)}
+.d-d-sub{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* Sunrise panel */
+.d-sun-panel{padding:16px;border-radius:18px}
+.d-sun-row{display:flex;justify-content:space-around;align-items:center;margin-top:12px}
+.d-sun-item{text-align:center}
+.d-sun-icon{font-size:26px}
+.d-sun-lbl{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-top:4px}
+.d-sun-time{font-size:17px;font-weight:900;color:var(--text);margin-top:3px}
+.d-sun-div{width:1px;height:50px;background:var(--border)}
+
+/* Sun arc */
+.sun-arc-wrap{margin:10px 0;height:52px;position:relative}
+.sun-arc-svg{width:100%;height:100%;overflow:visible}
+
+/* AI Panel */
+.d-ai-panel{padding:16px;border-radius:18px;position:relative;overflow:hidden}
+.d-ai-panel::after{
+  content:'';position:absolute;top:-20px;right:-20px;
+  width:70px;height:70px;border-radius:50%;
+  background:radial-gradient(circle,rgba(56,189,248,.12) 0%,transparent 70%);
+}
+.d-ai-hdr{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.d-ai-ava{
+  width:30px;height:30px;border-radius:9px;
+  background:linear-gradient(135deg,rgba(56,189,248,.15),rgba(129,140,248,.15));
+  border:1px solid rgba(56,189,248,.3);
+  display:flex;align-items:center;justify-content:center;font-size:13px;
+  position:relative;flex-shrink:0;
+}
+.d-ai-dot{
+  position:absolute;top:-2px;right:-2px;
+  width:7px;height:7px;background:var(--success);
+  border-radius:50%;border:2px solid var(--bg);
+}
+.d-ai-nm{font-size:12px;font-weight:700;color:var(--text)}
+.d-ai-role{font-size:10px;color:var(--accent);font-weight:600;margin-top:1px}
+.d-ai-txt{font-size:12px;color:var(--dim);line-height:1.65;font-weight:400}
+
+/* ── Responsive ── */
+@media(min-width:769px){
+  #desk{display:block}
+  #mob{display:none}
+  #toast{bottom:20px}
+  #install-banner{bottom:20px}
+}
+@media(max-width:768px){
+  #mob{display:flex}
+  #desk{display:none}
+}
+@media(min-width:769px) and (max-width:1024px){
+  .d-layout{grid-template-columns:290px 1fr}
+  .d-right{display:none}
+}
+@media(min-width:1025px) and (max-width:1280px){
+  .d-layout{grid-template-columns:300px 1fr 250px}
+}
+</style>
+</head>
+
+<body>
+<!-- ── Background ── -->
+<div id="bg-base"></div>
+<div class="orb" id="orb1"></div>
+<div class="orb" id="orb2"></div>
+<div class="weather-layer" id="rain-layer"></div>
+<div class="weather-layer" id="snow-layer"></div>
+
+<!-- ════════════════ MOBILE APP ════════════════ -->
+<div id="mob">
+  <!-- Header -->
+  <header class="m-hdr">
+    <div class="m-logo">
+      <img src="cwlogo.png" alt="Logo" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+    </div>
+    <div style="flex:1;text-align:center">
+      <p id="m-date" style="font-size:12px;color:var(--dim);font-weight:600"></p>
+    </div>
+    <div class="m-hdr-actions">
+      <button class="m-icon-btn" onclick="openMobileSearch()" aria-label="Axtar">
+        <i class="fa-solid fa-magnifying-glass"></i>
+      </button>
+      <button class="m-icon-btn" onclick="getGPSLocation()" aria-label="Məkanım">
+        <i class="fa-solid fa-location-crosshairs"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Scrollable Content -->
+  <div class="m-scroll" id="m-scroll">
+
+    <!-- Hero -->
+    <div class="m-hero">
+      <div id="m-city" class="m-city-name">Yüklənir...</div>
+      <div id="m-country" class="m-country-label">-</div>
+      <div id="m-icon" class="m-w-icon">⏳</div>
+      <div class="m-temp-row">
+        <span id="m-temp" class="m-temp-num">--</span>
+        <span class="m-temp-deg">°C</span>
+      </div>
+      <div id="m-desc" class="m-w-desc">-</div>
+      <div class="m-mm">
+        <span class="m-mm-hi"><i class="fa-solid fa-arrow-up" style="font-size:10px;margin-right:3px"></i><span id="m-hi">--</span>°</span>
+        <span class="m-mm-lo"><i class="fa-solid fa-arrow-down" style="font-size:10px;margin-right:3px"></i><span id="m-lo">--</span>°</span>
+      </div>
+    </div>
+
+    <!-- Hourly -->
+    <div class="m-sec">
+      <p class="m-sec-title">Saatlıq Proqnoz</p>
+      <div class="m-hourly" id="m-hourly"></div>
+    </div>
+
+    <!-- Details Grid -->
+    <div class="m-sec">
+      <p class="m-sec-title">Hava Məlumatları</p>
+      <div class="m-grid">
+
+        <div class="m-d-card glass">
+          <div class="m-d-lbl"><i class="fa-solid fa-droplet" style="color:#60a5fa"></i> Nəmişlik</div>
+          <div class="m-d-val"><span id="m-humid">--</span><span class="m-d-unit">%</span></div>
+          <div class="prog-bg"><div id="m-humid-bar" class="prog-fill" style="width:0%;background:#60a5fa"></div></div>
+        </div>
+
+        <div class="m-d-card glass">
+          <div class="m-d-lbl"><i class="fa-solid fa-wind" style="color:#34d399"></i> Külək</div>
+          <div class="m-d-val"><span id="m-wind">--</span><span class="m-d-unit"> m/s</span></div>
+          <div class="m-d-sub" id="m-wind-dir">-</div>
+        </div>
+
+        <div class="m-d-card glass">
+          <div class="m-d-lbl"><i class="fa-solid fa-temperature-half" style="color:#fb923c"></i> Hiss Edilən</div>
+          <div class="m-d-val"><span id="m-feels">--</span><span class="m-d-unit">°C</span></div>
+          <div class="m-d-sub" id="m-feels-desc">-</div>
+        </div>
+
+        <div class="m-d-card glass">
+          <div class="m-d-lbl"><i class="fa-solid fa-eye" style="color:#a78bfa"></i> Görünüş</div>
+          <div class="m-d-val"><span id="m-vis">--</span><span class="m-d-unit"> km</span></div>
+          <div class="m-d-sub" id="m-vis-desc">-</div>
+        </div>
+
+        <div class="m-d-card glass">
+          <div class="m-d-lbl"><i class="fa-solid fa-gauge" style="color:#f59e0b"></i> Təzyiq</div>
+          <div class="m-d-val"><span id="m-pres">--</span><span class="m-d-unit"> hPa</span></div>
+          <div class="m-d-sub" id="m-pres-desc">-</div>
+        </div>
+
+        <div class="m-d-card glass">
+          <div class="m-d-lbl"><i class="fa-regular fa-sun" style="color:#fbbf24"></i> UV İndeksi</div>
+          <div class="m-d-val"><span id="m-uv">--</span></div>
+          <div class="uv-bar"><div class="uv-dot" id="m-uv-dot" style="left:0%"></div></div>
+          <div class="m-d-sub" id="m-uv-desc">-</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Sunrise/Sunset -->
+    <div class="m-sec">
+      <p class="m-sec-title">Günəş</p>
+      <div class="m-sun-card glass">
+        <div class="m-sun-item">
+          <div class="m-sun-icon">🌅</div>
+          <div class="m-sun-lbl">Günəş Çıxır</div>
+          <div class="m-sun-time" id="m-sunrise">--:--</div>
+        </div>
+        <div class="sun-divider"></div>
+        <div class="m-sun-item">
+          <div class="m-sun-icon" style="filter:hue-rotate(200deg)">🌅</div>
+          <div class="m-sun-lbl">Günəş Batır</div>
+          <div class="m-sun-time" id="m-sunset">--:--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5-Day Forecast -->
+    <div class="m-sec">
+      <p class="m-sec-title">5 Günlük Proqnoz</p>
+      <div id="m-weekly"></div>
+    </div>
+
+    <!-- AI Insight -->
+    <div class="m-sec">
+      <p class="m-sec-title">AI Analizi</p>
+      <div class="glass" style="padding:18px;border-radius:20px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+          <div style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,rgba(56,189,248,.15),rgba(129,140,248,.15));border:1px solid rgba(56,189,248,.3);display:flex;align-items:center;justify-content:center;font-size:13px;position:relative">
+            <i class="fa-solid fa-brain" style="color:var(--accent)"></i>
+            <div style="position:absolute;top:-2px;right:-2px;width:7px;height:7px;background:var(--success);border-radius:50%;border:2px solid var(--bg)"></div>
+          </div>
+          <div>
+            <div style="font-size:12px;font-weight:700;color:var(--text)">Cebo AIr Analizi</div>
+            <div style="font-size:10px;color:var(--accent);font-weight:600">Süni İntellekt</div>
+          </div>
+        </div>
+        <p id="m-ai" style="font-size:13px;color:var(--dim);line-height:1.65"></p>
+      </div>
+    </div>
+
+  </div><!-- /m-scroll -->
+
+  <!-- Bottom Nav -->
+  <nav class="m-nav">
+    <button class="m-nav-btn active" id="m-nav-home" onclick="mNavClick('home')">
+      <i class="fa-solid fa-house"></i>
+      <span>Ana Səhifə</span>
+    </button>
+    <button class="m-nav-btn" id="m-nav-search" onclick="openMobileSearch()">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <span>Axtar</span>
+    </button>
+    <button class="m-nav-btn" id="m-nav-forecast" onclick="mNavClick('forecast')">
+      <i class="fa-solid fa-calendar-week"></i>
+      <span>Proqnoz</span>
+    </button>
+    <button class="m-nav-btn" id="m-nav-loc" onclick="getGPSLocation()">
+      <i class="fa-solid fa-location-dot"></i>
+      <span>Məkanım</span>
+    </button>
+  </nav>
+
+  <!-- Search Overlay -->
+  <div id="m-search">
+    <div class="m-s-bar">
+      <input class="m-s-input" id="m-s-inp" type="text" placeholder="Şəhər adı daxil edin..." autocomplete="off" onkeydown="if(event.key==='Enter')mSearchSubmit()">
+      <button class="m-s-cancel" onclick="closeMobileSearch()">Ləğv et</button>
+    </div>
+    <p style="font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Tez keçid</p>
+    <div id="m-quick-cities">
+      <div class="m-s-city glass2" onclick="mQuickSearch('Baku')"><i class="fa-solid fa-location-dot"></i><span>Bakı, Azərbaycan</span></div>
+      <div class="m-s-city glass2" onclick="mQuickSearch('Istanbul')"><i class="fa-solid fa-location-dot"></i><span>İstanbul, Türkiyə</span></div>
+      <div class="m-s-city glass2" onclick="mQuickSearch('London')"><i class="fa-solid fa-location-dot"></i><span>London, Böyük Britaniya</span></div>
+      <div class="m-s-city glass2" onclick="mQuickSearch('New York')"><i class="fa-solid fa-location-dot"></i><span>Nyu York, ABŞ</span></div>
+      <div class="m-s-city glass2" onclick="mQuickSearch('Dubai')"><i class="fa-solid fa-location-dot"></i><span>Dubay, BƏƏ</span></div>
+      <div class="m-s-city glass2" onclick="mQuickSearch('Moscow')"><i class="fa-solid fa-location-dot"></i><span>Moskva, Rusiya</span></div>
+      <div class="m-s-city glass2" onclick="mQuickSearch('Paris')"><i class="fa-solid fa-location-dot"></i><span>Paris, Fransa</span></div>
+      <div class="m-s-city glass2" onclick="mQuickSearch('Tokyo')"><i class="fa-solid fa-location-dot"></i><span>Tokio, Yaponiya</span></div>
+    </div>
+  </div>
+</div><!-- /mob -->
+
+<!-- ════════════════ DESKTOP APP ════════════════ -->
+<div id="desk">
+  <div class="d-layout">
+
+    <!-- Left Sidebar -->
+    <aside class="d-side glass">
+      <div class="d-side-top">
+        <div class="d-logo-row">
+          <div class="d-logo">
+            <img src="cwlogo.png" alt="Logo" style="width: 100%; height: 100%; object-fit: cover; border-radius: inherit;">
+          </div>
+          <div class="d-logo-txt">
+            <h1>CW Weather</h1>
+            <p>Cebo AIr Pro</p>
+          </div>
+        </div>
+        <form class="d-search-wrap" onsubmit="dSearchSubmit(event)">
+          <input class="d-s-input" id="d-s-inp" type="text" placeholder="Şəhər axtar..." autocomplete="off">
+          <button class="d-s-btn" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </form>
+      </div>
+
+      <div class="d-side-scroll">
+        <!-- Current Weather -->
+        <div class="d-main-wx">
+          <div id="d-city" class="d-city">Yüklənir...</div>
+          <div id="d-country" class="d-country">-</div>
+          <div class="d-wx-icon-wrap">
+            <span id="d-icon" class="d-wx-icon">⏳</span>
+          </div>
+          <div>
+            <span id="d-temp" class="d-temp">--<sup>°C</sup></span>
+          </div>
+          <div id="d-desc" class="d-desc">-</div>
+          <div class="d-mm">
+            <span class="d-mm-hi"><i class="fa-solid fa-arrow-up" style="font-size:9px;margin-right:2px"></i><span id="d-hi">--</span>°</span>
+            <span class="d-mm-lo"><i class="fa-solid fa-arrow-down" style="font-size:9px;margin-right:2px"></i><span id="d-lo">--</span>°</span>
+          </div>
+          <div class="d-fl">Hiss edilən: <strong id="d-feels">--</strong>°C</div>
+          <div class="d-stats">
+            <div class="d-stat glass2">
+              <i class="fa-solid fa-wind"></i>
+              <div class="d-stat-lbl">Külək</div>
+              <div class="d-stat-val"><span id="d-wind">--</span> m/s</div>
+            </div>
+            <div class="d-stat glass2">
+              <i class="fa-solid fa-droplet"></i>
+              <div class="d-stat-lbl">Nəmlik</div>
+              <div class="d-stat-val"><span id="d-humid">--</span>%</div>
+            </div>
+            <div class="d-stat glass2">
+              <i class="fa-solid fa-eye"></i>
+              <div class="d-stat-lbl">Görünüş</div>
+              <div class="d-stat-val"><span id="d-vis">--</span>km</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Cities -->
+        <p class="d-qlbl">Sürətli Şəhərlər</p>
+        <button class="d-gps-btn" onclick="getGPSLocation()"><i class="fa-solid fa-location-crosshairs" style="color:var(--accent)"></i> Məkanımı tap</button>
+        <button class="d-q-city" onclick="dQuickSearch('Baku')"><i class="fa-solid fa-location-dot"></i> Bakı</button>
+        <button class="d-q-city" onclick="dQuickSearch('Istanbul')"><i class="fa-solid fa-location-dot"></i> İstanbul</button>
+        <button class="d-q-city" onclick="dQuickSearch('London')"><i class="fa-solid fa-location-dot"></i> London</button>
+        <button class="d-q-city" onclick="dQuickSearch('New York')"><i class="fa-solid fa-location-dot"></i> Nyu York</button>
+        <button class="d-q-city" onclick="dQuickSearch('Dubai')"><i class="fa-solid fa-location-dot"></i> Dubay</button>
+        <button class="d-q-city" onclick="dQuickSearch('Tokyo')"><i class="fa-solid fa-location-dot"></i> Tokio</button>
+        <button class="d-q-city" onclick="dQuickSearch('Paris')"><i class="fa-solid fa-location-dot"></i> Paris</button>
+        <button class="d-q-city" onclick="dQuickSearch('Moscow')"><i class="fa-solid fa-location-dot"></i> Moskva</button>
+
+        <p style="font-size:10px;color:var(--muted);text-align:center;margin-top:20px;padding-bottom:10px">
+          OpenWeather API • CW Weather v2.0
+        </p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="d-main">
+      <div class="d-topbar">
+        <div class="d-topbar-l">
+          <h2 id="d-main-date">-</h2>
+          <p id="d-main-time" style="font-size:12px;color:var(--muted);font-weight:500;margin-top:3px"></p>
+        </div>
+        <button class="d-gps-btn" onclick="getGPSLocation()" style="font-family:inherit">
+          <i class="fa-solid fa-location-crosshairs" style="font-size:14px"></i>
+          Məkanımı tap
+        </button>
+      </div>
+
+      <!-- Temp Chart -->
+      <div class="d-panel glass">
+        <div class="d-panel-hdr">
+          <div class="d-panel-ttl"><i class="fa-solid fa-chart-area"></i> 24 Saatlıq Temperatur</div>
+          <span class="d-badge">İnteraktiv</span>
+        </div>
+        <div class="d-chart-wrap">
+          <canvas id="d-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- Hourly -->
+      <div class="d-panel glass">
+        <div class="d-panel-hdr">
+          <div class="d-panel-ttl"><i class="fa-regular fa-clock"></i> Saatlıq Proqnoz</div>
+        </div>
+        <div class="d-hourly" id="d-hourly"></div>
+      </div>
+
+      <!-- 5-Day -->
+      <div class="d-panel glass">
+        <div class="d-panel-hdr">
+          <div class="d-panel-ttl"><i class="fa-regular fa-calendar-days"></i> 5 Günlük Proqnoz</div>
+        </div>
+        <div class="d-week-grid" id="d-weekly"></div>
+      </div>
+    </main>
+
+    <!-- Right Panel -->
+    <aside class="d-right">
+
+      <div>
+        <p class="d-r-lbl">Hava Detalları</p>
+        <div class="d-detail-grid">
+
+          <div class="d-d-card glass2">
+            <div class="d-d-icon"><i class="fa-solid fa-gauge" style="color:#f59e0b"></i></div>
+            <div class="d-d-lbl">Təzyiq</div>
+            <div class="d-d-val"><span id="d-pres">--</span><span class="d-d-unit"> hPa</span></div>
+            <div class="d-d-sub" id="d-pres-d">-</div>
+          </div>
+
+          <div class="d-d-card glass2">
+            <div class="d-d-icon"><i class="fa-regular fa-sun" style="color:#fbbf24"></i></div>
+            <div class="d-d-lbl">UV İndeksi</div>
+            <div class="d-d-val"><span id="d-uv">--</span></div>
+            <div class="uv-bar" style="margin-top:8px"><div class="uv-dot" id="d-uv-dot" style="left:0%"></div></div>
+            <div class="d-d-sub" id="d-uv-d">-</div>
+          </div>
+
+          <div class="d-d-card glass2">
+            <div class="d-d-icon"><i class="fa-solid fa-compass" style="color:#34d399"></i></div>
+            <div class="d-d-lbl">Külək İstiqaməti</div>
+            <div class="d-d-val" id="d-wdir" style="font-size:16px">--</div>
+            <div class="d-d-sub" id="d-wdir-d">-</div>
+          </div>
+
+          <div class="d-d-card glass2">
+            <div class="d-d-icon"><i class="fa-solid fa-droplet" style="color:#60a5fa"></i></div>
+            <div class="d-d-lbl">Nəmişlik</div>
+            <div class="d-d-val"><span id="d-humid2">--</span><span class="d-d-unit">%</span></div>
+            <div class="prog-bg" style="margin-top:8px"><div id="d-humid-bar" class="prog-fill" style="width:0%;background:#60a5fa"></div></div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Sunrise/Sunset -->
+      <div class="d-sun-panel glass2">
+        <p class="d-r-lbl" style="margin-bottom:0">Günəş</p>
+        <div class="sun-arc-wrap">
+          <svg class="sun-arc-svg" viewBox="0 0 240 52" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" style="stop-color:#f97316;stop-opacity:.4"/>
+                <stop offset="50%" style="stop-color:#fbbf24;stop-opacity:.8"/>
+                <stop offset="100%" style="stop-color:#f97316;stop-opacity:.4"/>
+              </linearGradient>
+            </defs>
+            <path d="M 10 50 Q 120 -10 230 50" stroke="url(#arcGrad)" stroke-width="2" fill="none" stroke-dasharray="4 4"/>
+            <circle id="sun-pos" cx="120" cy="20" r="6" fill="#fbbf24" opacity="0.9"/>
+            <text x="10" y="50" font-size="9" fill="#94a3b8" font-family="DM Sans,sans-serif" id="d-sr-arc">--</text>
+            <text x="200" y="50" font-size="9" fill="#94a3b8" font-family="DM Sans,sans-serif" id="d-ss-arc">--</text>
+          </svg>
+        </div>
+        <div class="d-sun-row">
+          <div class="d-sun-item">
+            <div class="d-sun-icon">🌅</div>
+            <div class="d-sun-lbl">Günəş Çıxır</div>
+            <div class="d-sun-time" id="d-sunrise">--:--</div>
+          </div>
+          <div class="d-sun-div"></div>
+          <div class="d-sun-item">
+            <div class="d-sun-icon" style="filter:hue-rotate(200deg)">🌅</div>
+            <div class="d-sun-lbl">Günəş Batır</div>
+            <div class="d-sun-time" id="d-sunset">--:--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Panel -->
+      <div class="d-ai-panel glass2">
+        <div class="d-ai-hdr">
+          <div class="d-ai-ava">
+            <i class="fa-solid fa-brain" style="color:var(--accent)"></i>
+            <div class="d-ai-dot"></div>
+          </div>
+          <div>
+            <div class="d-ai-nm">Cebo AIr Analizi</div>
+            <div class="d-ai-role">Süni İntellekt Məsləhəti</div>
+          </div>
+        </div>
+        <p id="d-ai" class="d-ai-txt">Analiz edilir...</p>
+      </div>
+
+      <!-- Date/Time widget -->
+      <div class="glass2" style="padding:16px;border-radius:18px;text-align:center">
+        <div id="d-clock" style="font-size:32px;font-weight:900;letter-spacing:-1px;color:var(--text)">--:--</div>
+        <div id="d-full-date" style="font-size:12px;color:var(--muted);margin-top:4px;font-weight:500"></div>
+      </div>
+
+    </aside>
+  </div>
+</div><!-- /desk -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Install Banner -->
+<div id="install-banner">
+  <div class="install-logo">CW</div>
+  <div class="install-text">
+    <h4>CW Weather yüklə</h4>
+    <p>Tətbiqi cihazınıza əlavə edin</p>
+  </div>
+  <div class="install-actions">
+    <button class="install-btn primary" onclick="installPWA()">Yüklə</button>
+    <button class="install-btn secondary" onclick="dismissInstall()">Sonra</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  CONSTANTS & STATE
+// ═══════════════════════════════════════════════════════════
+const API_KEY = 'b574ae3f1f9f2fbe0e014f64787b95af';
+let chart = null;
+let deferredInstallPrompt = null;
+let lastCoords = null; // {lat, lon}
+
+const WEEKDAYS = ['Bazar','B.ertəsi','Ç.axşamı','Çərşənbə','Cümə axş.','Cümə','Şənbə'];
+const MONTHS = ['Yanvar','Fevral','Mart','Aprel','May','İyun','İyul','Avqust','Sentyabr','Oktyabr','Noyabr','Dekabr'];
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  registerSW();
+  updateClock();
+  setInterval(updateClock, 1000);
+  fetchByCity('Baku');
+  buildParticles();
+});
+
+// PWA install capture
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  setTimeout(() => {
+    document.getElementById('install-banner').classList.add('visible');
+  }, 3000);
+});
+
+function registerSW() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  CLOCK / DATE
+// ═══════════════════════════════════════════════════════════
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const timeStr = `${h}:${m}`;
+  const dateStr = `${WEEKDAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+
+  setText('d-clock', timeStr);
+  setText('d-full-date', dateStr);
+  setText('d-main-date', dateStr);
+  setText('d-main-time', `Yerli saat: ${timeStr}`);
+  setText('m-date', `${now.getDate()} ${MONTHS[now.getMonth()]}, ${timeStr}`);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SEARCH
+// ═══════════════════════════════════════════════════════════
+function dSearchSubmit(e) {
+  e.preventDefault();
+  const city = document.getElementById('d-s-inp').value.trim();
+  if (city) fetchByCity(city);
+}
+function dQuickSearch(city) {
+  document.getElementById('d-s-inp').value = city;
+  fetchByCity(city);
+}
+function openMobileSearch() {
+  document.getElementById('m-search').classList.add('open');
+  document.getElementById('m-s-inp').focus();
+}
+function closeMobileSearch() {
+  document.getElementById('m-search').classList.remove('open');
+}
+function mSearchSubmit() {
+  const city = document.getElementById('m-s-inp').value.trim();
+  if (city) { closeMobileSearch(); fetchByCity(city); }
+}
+function mQuickSearch(city) {
+  closeMobileSearch();
+  fetchByCity(city);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  GPS LOCATION
+// ═══════════════════════════════════════════════════════════
+function getGPSLocation() {
+  if (!navigator.geolocation) {
+    showToast('GPS dəstəklənmir', 'err'); return;
+  }
+  showToast('Məkan müəyyən edilir...', 'info');
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      lastCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      fetchByCoords(lastCoords.lat, lastCoords.lon);
+    },
+    () => showToast('Məkan əldə edilmədi', 'err'),
+    { timeout: 10000, enableHighAccuracy: true }
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+//  WEATHER API
+// ═══════════════════════════════════════════════════════════
+async function fetchByCity(city) {
+  try {
+    const [curr, fore] = await Promise.all([
+      apiFetch(`https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=metric&lang=az`),
+      apiFetch(`https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=metric&lang=az`)
+    ]);
+    lastCoords = { lat: curr.coord.lat, lon: curr.coord.lon };
+    const uv = await fetchUV(curr.coord.lat, curr.coord.lon);
+    applyData(curr, fore, uv);
+    showToast(`${curr.name} yeniləndi`, 'ok');
+  } catch (err) {
+    showToast(err.message || 'Şəhər tapılmadı', 'err');
+  }
+}
+
+async function fetchByCoords(lat, lon) {
+  try {
+    const [curr, fore] = await Promise.all([
+      apiFetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric&lang=az`),
+      apiFetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric&lang=az`)
+    ]);
+    const uv = await fetchUV(lat, lon);
+    applyData(curr, fore, uv);
+    showToast(`${curr.name} - məkan əsasında`, 'ok');
+  } catch (err) {
+    showToast(err.message || 'Məlumat alınmadı', 'err');
+  }
+}
+
+async function fetchUV(lat, lon) {
+  try {
+    const data = await apiFetch(`https://api.openweathermap.org/data/2.5/uvi?lat=${lat}&lon=${lon}&appid=${API_KEY}`);
+    return data.value || 0;
+  } catch { return null; }
+}
+
+async function apiFetch(url) {
+  const res = await fetch(url);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || 'API xətası');
+  }
+  return res.json();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  APPLY DATA TO UI
+// ═══════════════════════════════════════════════════════════
+function applyData(curr, fore, uv) {
+  const temp   = Math.round(curr.main.temp);
+  const hi     = Math.round(curr.main.temp_max);
+  const lo     = Math.round(curr.main.temp_min);
+  const feels  = Math.round(curr.main.feels_like);
+  const humid  = curr.main.humidity;
+  const wind   = curr.wind.speed.toFixed(1);
+  const wdeg   = curr.wind.deg || 0;
+  const pres   = curr.main.pressure;
+  const vis    = (curr.visibility / 1000).toFixed(1);
+  const wtype  = getWeatherInfo(curr.weather[0].id);
+  const desc   = curr.weather[0].description;
+  const city   = curr.name;
+  const ctry   = curr.sys.country;
+  const sunrise = formatUnixTime(curr.sys.sunrise, curr.timezone);
+  const sunset  = formatUnixTime(curr.sys.sunset, curr.timezone);
+
+  // ─ Mobile UI ─
+  setText('m-city', city);
+  setText('m-country', ctry);
+  setText('m-icon', wtype.emoji);
+  setText('m-temp', temp);
+  setText('m-desc', desc);
+  setText('m-hi', hi);
+  setText('m-lo', lo);
+  setText('m-humid', humid);
+  setText('m-wind', wind);
+  setText('m-wind-dir', `${getWindDir(wdeg)} istiqamətindən`);
+  setText('m-feels', feels);
+  setText('m-feels-desc', feelsDesc(temp, feels));
+  setText('m-vis', vis);
+  setText('m-vis-desc', visDesc(parseFloat(vis)));
+  setText('m-pres', pres);
+  setText('m-pres-desc', presDesc(pres));
+  setText('m-sunrise', sunrise);
+  setText('m-sunset', sunset);
+  setStyle('m-humid-bar', 'width', `${humid}%`);
+
+  // UV Mobile
+  if (uv !== null) {
+    const uvInfo = getUVInfo(uv);
+    setText('m-uv', uv.toFixed(1));
+    setText('m-uv-desc', uvInfo.label);
+    setStyle('m-uv-dot', 'left', `${Math.min(uv/11*100, 97)}%`);
+  }
+
+  // ─ Desktop UI ─
+  setText('d-city', city);
+  setText('d-country', ctry);
+  setText('d-icon', wtype.emoji);
+  setText('d-temp', `${temp}<sup>°C</sup>`);
+  document.getElementById('d-temp').innerHTML = `${temp}<sup>°C</sup>`;
+  setText('d-desc', desc);
+  setText('d-hi', hi);
+  setText('d-lo', lo);
+  setText('d-feels', feels);
+  setText('d-wind', wind);
+  setText('d-humid', humid);
+  setText('d-humid2', humid);
+  setText('d-vis', vis);
+  setText('d-pres', pres);
+  setText('d-pres-d', presDesc(pres));
+  setText('d-wdir', getWindDir(wdeg));
+  setText('d-wdir-d', `${wdeg}° • ${wind} m/s`);
+  setText('d-sunrise', sunrise);
+  setText('d-sunset', sunset);
+  setText('d-sr-arc', sunrise);
+  setText('d-ss-arc', sunset);
+  setStyle('d-humid-bar', 'width', `${humid}%`);
+
+  // UV Desktop
+  if (uv !== null) {
+    const uvInfo = getUVInfo(uv);
+    setText('d-uv', uv.toFixed(1));
+    setText('d-uv-d', uvInfo.label);
+    setStyle('d-uv-dot', 'left', `${Math.min(uv/11*100, 97)}%`);
+  }
+
+  // Sun arc position
+  updateSunArc(curr.sys.sunrise, curr.sys.sunset, curr.timezone);
+
+  // Theme
+  applyTheme(wtype);
+
+  // Forecast
+  processForecast(fore);
+
+  // AI
+  generateAI(curr, fore, uv, wtype.type);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  FORECAST
+// ═══════════════════════════════════════════════════════════
+function processForecast(fore) {
+  const list = fore.list;
+
+  // ── Hourly (first 8 slots = 24h) ──
+  const hourlyMob = document.getElementById('m-hourly');
+  const hourlyDesk = document.getElementById('d-hourly');
+  hourlyMob.innerHTML = '';
+  hourlyDesk.innerHTML = '';
+
+  const chartLabels = [];
+  const chartData   = [];
+  const now = Date.now() / 1000;
+
+  list.slice(0, 8).forEach((item, idx) => {
+    const dt   = item.dt;
+    const date = new Date(dt * 1000);
+    const h    = date.getHours();
+    const time = `${String(h).padStart(2,'0')}:00`;
+    const temp = Math.round(item.main.temp);
+    const info = getWeatherInfo(item.weather[0].id);
+    const rain = item.pop ? `${Math.round(item.pop*100)}%` : '';
+    const isNow = idx === 0;
+
+    chartLabels.push(time);
+    chartData.push(temp);
+
+    // Mobile card
+    hourlyMob.innerHTML += `
+      <div class="m-h-card glass${isNow?' now':''}">
+        <div class="m-h-time">${isNow?'İndi':time}</div>
+        <div class="m-h-icon">${info.emoji}</div>
+        <div class="m-h-temp">${temp}°</div>
+        ${rain?`<div class="m-h-rain">${rain}</div>`:''}
+      </div>`;
+
+    // Desktop card
+    hourlyDesk.innerHTML += `
+      <div class="d-h-card glass2${isNow?' now':''}">
+        <div class="d-h-time">${isNow?'İNDİ':time}</div>
+        <div class="d-h-icon">${info.emoji}</div>
+        <div class="d-h-temp">${temp}°</div>
+        ${rain?`<div class="d-h-rain">${rain}</div>`:''}
+      </div>`;
+  });
+
+  drawChart(chartLabels, chartData);
+
+  // ── Weekly (noon of each day) ──
+  const weeklyMob  = document.getElementById('m-weekly');
+  const weeklyDesk = document.getElementById('d-weekly');
+  weeklyMob.innerHTML  = '';
+  weeklyDesk.innerHTML = '';
+
+  const seen = new Set();
+
+  list.forEach(item => {
+    const date = new Date(item.dt * 1000);
+    const key  = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+    const hour = date.getHours();
+
+    // pick the noon slot
+    if (hour >= 11 && hour <= 13 && !seen.has(key)) {
+      seen.add(key);
+      const day  = WEEKDAYS[date.getDay()];
+      const temp = Math.round(item.main.temp);
+      const lo   = Math.round(item.main.temp_min);
+      const hi   = Math.round(item.main.temp_max);
+      const info = getWeatherInfo(item.weather[0].id);
+      const desc = item.weather[0].description;
+
+      weeklyMob.innerHTML += `
+        <div class="m-w-item glass">
+          <span class="m-w-day">${day}</span>
+          <span class="m-w-icon">${info.emoji}</span>
+          <span class="m-w-desc-txt">${desc}</span>
+          <div class="m-w-temps">
+            <span class="m-w-hi">${hi}°</span>
+            <span class="m-w-lo">${lo}°</span>
+          </div>
+        </div>`;
+
+      weeklyDesk.innerHTML += `
+        <div class="d-wk-card glass2">
+          <div class="d-wk-day">${day}</div>
+          <div class="d-wk-icon">${info.emoji}</div>
+          <div class="d-wk-desc">${desc}</div>
+          <div class="d-wk-hi">${hi}°</div>
+          <div class="d-wk-lo">${lo}°</div>
+        </div>`;
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  CHART
+// ═══════════════════════════════════════════════════════════
+function drawChart(labels, data) {
+  const ctx = document.getElementById('d-chart').getContext('2d');
+  if (chart) chart.destroy();
+
+  const grad = ctx.createLinearGradient(0, 0, 0, 200);
+  grad.addColorStop(0, 'rgba(56,189,248,.35)');
+  grad.addColorStop(1, 'rgba(56,189,248,0)');
+
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: '°C',
+        data,
+        borderColor: '#38bdf8',
+        borderWidth: 3,
+        pointBackgroundColor: '#020617',
+        pointBorderColor: '#38bdf8',
+        pointBorderWidth: 2,
+        pointRadius: 4,
+        pointHoverRadius: 7,
+        fill: true,
+        backgroundColor: grad,
+        tension: 0.45
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        backgroundColor: 'rgba(13,20,42,.95)',
+        titleColor: '#38bdf8',
+        bodyColor: '#eef4ff',
+        borderColor: 'rgba(255,255,255,.1)',
+        borderWidth: 1,
+        cornerRadius: 10,
+        callbacks: { label: ctx => ` ${ctx.parsed.y}°C` }
+      }},
+      scales: {
+        x: { grid: { display: false }, ticks: { color: '#64748b', font: { family: "'DM Sans',sans-serif", size: 11 } } },
+        y: {
+          grid: { color: 'rgba(255,255,255,.04)', borderDash: [4,4] },
+          ticks: { color: '#64748b', font: { family: "'DM Sans',sans-serif", size: 11 }, stepSize: 2 }
+        }
+      },
+      interaction: { mode: 'index', intersect: false }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  THEME
+// ═══════════════════════════════════════════════════════════
+function applyTheme(wtype) {
+  const themes = {
+    clear:  { bg:'#062031', orb1:'#0c4a6e', orb2:'#1a0a00' },
+    cloud:  { bg:'#0c1526', orb1:'#1e3a5f', orb2:'#1e293b' },
+    rain:   { bg:'#050e1a', orb1:'#1e3a5f', orb2:'#1e1b4b' },
+    snow:   { bg:'#050d1a', orb1:'#0c4a6e', orb2:'#e0f2fe22' },
+    storm:  { bg:'#06050a', orb1:'#1e1b4b', orb2:'#1e293b' },
+    fog:    { bg:'#0d1523', orb1:'#334155', orb2:'#1e293b' },
+  };
+  const t = themes[wtype.type] || themes.cloud;
+  document.getElementById('bg-base').style.background = t.bg;
+  setStyle('orb1','background',t.orb1);
+  setStyle('orb2','background',t.orb2);
+
+  const rain = document.getElementById('rain-layer');
+  const snow = document.getElementById('snow-layer');
+  rain.style.display = (wtype.type === 'rain' || wtype.type === 'storm') ? 'block' : 'none';
+  snow.style.display = wtype.type === 'snow' ? 'block' : 'none';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  AI INSIGHT
+// ═══════════════════════════════════════════════════════════
+function generateAI(curr, fore, uv, type) {
+  const temp  = Math.round(curr.main.temp);
+  const feels = Math.round(curr.main.feels_like);
+  const wind  = curr.wind.speed.toFixed(1);
+  const humid = curr.main.humidity;
+  const vis   = (curr.visibility / 1000).toFixed(1);
+  const city  = curr.name;
+
+  let msg = '';
+  if (type === 'storm') {
+    msg = `Güclü fırtına xəbərdarlığı! ${city} bölgəsində güclü ildırım müşahidə edilir. Açıq ərazilərdə olmaqdan çəkinin, ağac altında dayanmayın. Sürücülük şəraiti son dərəcə təhlükəlidir.`;
+  } else if (type === 'rain') {
+    msg = `${city} bölgəsindəki yağıntı şəraiti nəzərə alınaraq çətirsiz çölə çıxmamağınız tövsiyə edilir. Görünüş məsafəsi ${vis} km-ə enib, avtomobildə yavaş sürətlə hərəkət edin.`;
+  } else if (type === 'snow') {
+    msg = `${city}-də qar yağır! Temperatur ${temp}°C olsa da hiss edilən ${feels}°C-dir. Isti geyinin, yollar sürüşkən ola bilər. Ayaqqabı seçiminizə diqqət edin.`;
+  } else if (temp >= 35) {
+    msg = `Ekstremal istilik! ${city} bölgəsində temperatur ${temp}°C-ə çatıb. Bol su için, günəşi birbaşa almaqdan çəkinin. Günün isti saatlarında (12:00-16:00) evdə qalmağınız tövsiyə edilir.`;
+  } else if (temp >= 28) {
+    msg = `${city}-də isti hava (${temp}°C). UV indeksi yüksək ola bilər — günəş kremi istifadə edin. Nəmlik ${humid}% olduğundan hava nisbətən ağır gəlir.`;
+  } else if (temp <= 0) {
+    msg = `Don xəbərdarlığı! ${city}-də temperatur ${temp}°C-dir. Yollar buzlanmış ola bilər. Xüsusilə gün doğumundan əvvəl və sonra ehtiyatlı olun.`;
+  } else if (wind > 10) {
+    msg = `${city}-də küləkli hava (${wind} m/s). Uçuşan əşyalara diqqət edin, açıq çətirlər istifadə etməyin. Xüsusilə yüksək binalara yaxın ərazilərdə ehtiyatlı olun.`;
+  } else if (humid > 80) {
+    msg = `${city}-də yüksək rütubət (${humid}%). Bu şəraitdə hava faktiki temperaturdan daha isti hiss edilir. Həddindən artıq fiziki aktivlik tövsiyə edilmir.`;
+  } else {
+    msg = `${city}-də hava əla görünür — ${temp}°C, ${curr.weather[0].description}. Günlük işlərinizi açıq havada rahat şəkildə planlaşdıra bilərsiniz. Gün boyu temperatur dəyişikliyi minimal olacaq.`;
+  }
+
+  typewrite('m-ai', msg);
+  typewrite('d-ai', msg);
+}
+
+function typewrite(elId, text) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = '';
+  let i = 0;
+  const tick = () => {
+    if (i < text.length) { el.textContent += text[i++]; setTimeout(tick, 14); }
+  };
+  tick();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SUN ARC
+// ═══════════════════════════════════════════════════════════
+function updateSunArc(sunrise, sunset, tzOffset) {
+  const now = Date.now() / 1000 + tzOffset;
+  const sr  = sunrise + tzOffset;
+  const ss  = sunset + tzOffset;
+  const progress = Math.max(0, Math.min(1, (now - sr) / (ss - sr)));
+  // position along the arc path Q from (10,50) to (230,50) via (120,−10)
+  const t = progress;
+  const x = (1-t)*(1-t)*10 + 2*(1-t)*t*120 + t*t*230;
+  const y = (1-t)*(1-t)*50 + 2*(1-t)*t*(-10) + t*t*50;
+  const sunEl = document.getElementById('sun-pos');
+  if (sunEl) { sunEl.setAttribute('cx', x); sunEl.setAttribute('cy', y); }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PARTICLES
+// ═══════════════════════════════════════════════════════════
+function buildParticles() {
+  const rain = document.getElementById('rain-layer');
+  for (let i = 0; i < 60; i++) {
+    const d = document.createElement('div');
+    d.className = 'drop';
+    d.style.left = `${Math.random()*100}vw`;
+    d.style.height = `${50+Math.random()*50}px`;
+    d.style.animationDuration = `${0.4+Math.random()*0.5}s`;
+    d.style.animationDelay = `${Math.random()*2}s`;
+    rain.appendChild(d);
+  }
+  const snow = document.getElementById('snow-layer');
+  for (let i = 0; i < 45; i++) {
+    const f = document.createElement('div');
+    f.className = 'flake';
+    const sz = 2 + Math.random()*6;
+    f.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*100}vw;animation-duration:${3+Math.random()*6}s;animation-delay:${Math.random()*5}s`;
+    snow.appendChild(f);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════
+function getWeatherInfo(id) {
+  if (id >= 200 && id < 300) return { type:'storm',  emoji:'⛈️' };
+  if (id >= 300 && id < 400) return { type:'rain',   emoji:'🌦️' };
+  if (id >= 500 && id < 502) return { type:'rain',   emoji:'🌧️' };
+  if (id >= 502 && id < 600) return { type:'storm',  emoji:'⛈️' };
+  if (id >= 600 && id < 700) return { type:'snow',   emoji:'❄️' };
+  if (id >= 700 && id < 800) return { type:'fog',    emoji:'🌫️' };
+  if (id === 800)             return { type:'clear',  emoji:'☀️' };
+  if (id === 801)             return { type:'cloud',  emoji:'🌤️' };
+  if (id === 802)             return { type:'cloud',  emoji:'⛅' };
+  return                             { type:'cloud',  emoji:'☁️' };
+}
+
+function formatUnixTime(ts, tzOffset) {
+  const d = new Date((ts + tzOffset) * 1000);
+  const h = String(d.getUTCHours()).padStart(2,'0');
+  const m = String(d.getUTCMinutes()).padStart(2,'0');
+  return `${h}:${m}`;
+}
+
+function getWindDir(deg) {
+  const dirs = ['Şimal','ŞŞ-Q','Şimal-Qərb','QŞ-Q','Qərb','QC-Q','Qərb-Cənub','CQ-C','Cənub','CC-Ş','Cənub-Şərq','ŞC-Ş','Şərq','ŞŞ-Ş','Şimal-Şərq','ŞC-Q'];
+  return dirs[Math.round(deg/22.5)%16] || 'Şimal';
+}
+
+function getUVInfo(uv) {
+  if (uv <= 2)  return { label:'Aşağı' };
+  if (uv <= 5)  return { label:'Orta' };
+  if (uv <= 7)  return { label:'Yüksək' };
+  if (uv <= 10) return { label:'Çox yüksək' };
+  return               { label:'Ekstremal' };
+}
+
+function feelsDesc(temp, feels) {
+  const diff = feels - temp;
+  if (diff < -3) return 'Faktikidən çox soyuq';
+  if (diff > 3)  return 'Faktikidən çox isti';
+  return 'Normal hiss';
+}
+
+function visDesc(km) {
+  if (km >= 10) return 'Əla görünüş';
+  if (km >= 5)  return 'Yaxşı görünüş';
+  if (km >= 2)  return 'Orta görünüş';
+  return 'Zəif görünüş';
+}
+
+function presDesc(hpa) {
+  if (hpa < 1000) return 'Aşağı təzyiq';
+  if (hpa > 1020) return 'Yüksək təzyiq';
+  return 'Normal təzyiq';
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+function setStyle(id, prop, val) {
+  const el = document.getElementById(id);
+  if (el) el.style[prop] = val;
+}
+
+function showToast(msg, type = 'ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast show ${type}`;
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// ─ Mobile Nav ─
+function mNavClick(tab) {
+  document.querySelectorAll('.m-nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`m-nav-${tab}`)?.classList.add('active');
+  if (tab === 'forecast') {
+    document.getElementById('m-scroll').scrollTo({ top: document.getElementById('m-weekly').offsetParent.offsetTop - 60, behavior: 'smooth' });
+  }
+  if (tab === 'home') {
+    document.getElementById('m-scroll').scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+// ─ PWA Install ─
+async function installPWA() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const result = await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  document.getElementById('install-banner').classList.remove('visible');
+  if (result.outcome === 'accepted') showToast('CW Weather yükləndi!', 'ok');
+}
+function dismissInstall() {
+  document.getElementById('install-banner').classList.remove('visible');
+}
+
+
+</script>
+</body>
+</html>
